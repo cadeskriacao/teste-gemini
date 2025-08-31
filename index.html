@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fluxo Inteligente</title>
+    <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: 80px; /* Space for the floating nav */
+        }
+        .animate-pulse-fast {
+            animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            50% {
+                opacity: .5;
+            }
+        }
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; /* slate-800 */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; /* slate-600 */
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b; /* slate-500 */
+        }
+        .nav-active {
+            color: #22d3ee !important; /* cyan-400 */
+            background-color: #334155; /* slate-700 */
+        }
+        .toast {
+            transform: translateY(150%);
+            transition: transform 0.3s ease-in-out;
+        }
+        .toast.show {
+            transform: translateY(0);
+        }
+        .tab-active {
+            background-color: #38bdf8; /* sky-500 */
+            color: white;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200 antialiased">
+
+    <div id="app" class="max-w-2xl mx-auto p-4 md:p-6">
+
+        <header class="flex items-center justify-between mb-6">
+            <h1 class="text-2xl md:text-3xl font-bold text-white">
+                Fluxo <span class="text-cyan-400">Inteligente</span>
+            </h1>
+            <button id="resetButton" class="text-slate-400 hover:text-white transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v6h6"/><path d="M21 12A9 9 0 0 0 6 5.3L3 8"/><path d="M21 22v-6h-6"/><path d="M3 12a9 9 0 0 0 15 6.7l3-2.7"/></svg>
+            </button>
+        </header>
+
+        <!-- Page: Planejamento -->
+        <div id="planejamentoPage">
+            <!-- Painel de Controle Principal -->
+            <div class="bg-slate-800 p-4 rounded-xl shadow-lg mb-6 sticky top-4 z-10 border border-slate-700">
+                <div class="flex flex-col space-y-3">
+                    <div>
+                        <label for="totalIncome" class="text-sm font-medium text-slate-400">Renda Total do Mês (PJ + Extras)</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">R$</span>
+                            <input type="text" id="totalIncome" inputmode="decimal" class="w-full bg-slate-900 text-white text-2xl font-bold rounded-lg p-3 pl-10 border border-slate-600 focus:ring-2 focus:ring-cyan-500 focus:outline-none" placeholder="23000.00">
+                        </div>
+                    </div>
+                    <div class="text-center bg-slate-900 p-3 rounded-lg">
+                        <p class="text-sm font-medium text-slate-400">Disponível para Distribuir</p>
+                        <p id="availableToAllocate" class="text-2xl font-bold text-green-400">R$ 0,00</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alerta de Excedente -->
+            <div id="overallocatedWarning" class="hidden bg-red-500/10 border border-red-500 text-red-400 p-3 rounded-lg mb-6 text-center">
+                <p class="font-semibold">Atenção!</p>
+                <p class="text-sm">Você distribuiu mais dinheiro do que sua renda total.</p>
+            </div>
+
+            <!-- Seção de Potes -->
+            <div class="space-y-6">
+                 <!-- Pote dos Gigantes, Potes de Gastos, Pote da Riqueza... -->
+                 <div class="bg-slate-800/50 border border-slate-700 rounded-xl shadow-md overflow-hidden">
+                    <div class="p-4 bg-slate-800"><h2 class="text-lg font-bold flex items-center"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2 text-amber-400"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>Pote dos Gigantes <span class="text-sm text-slate-400 ml-2">(Fixos)</span></h2></div>
+                    <div class="p-4 space-y-3" id="giantsPot"></div>
+                    <div class="p-2 border-t border-slate-700"><button id="addGiantButton" class="w-full text-center text-slate-400 hover:text-cyan-400 text-sm py-2 rounded-lg transition-colors">+ Adicionar conta fixa</button></div>
+                </div>
+                <div class="bg-slate-800/50 border border-slate-700 rounded-xl shadow-md overflow-hidden">
+                    <div class="p-4 bg-slate-800"><h2 class="text-lg font-bold flex items-center"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2 text-sky-400"><path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg>Potes de Gastos <span class="text-sm text-slate-400 ml-2">(Variáveis)</span></h2></div>
+                    <div class="p-4 space-y-3" id="spendingPots"></div>
+                    <div class="p-2 border-t border-slate-700"><button id="addSpendingPotButton" class="w-full text-center text-slate-400 hover:text-cyan-400 text-sm py-2 rounded-lg transition-colors">+ Adicionar pote de gasto</button></div>
+                    <div class="p-3 bg-slate-800"><button id="optimizeSpendingButton" class="w-full text-center text-cyan-400 hover:text-cyan-300 font-semibold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 bg-slate-700/50 hover:bg-slate-700 shadow-sm">✨ Otimizar Gastos com IA</button></div>
+                </div>
+                <div class="bg-gradient-to-br from-emerald-900/50 to-slate-800/50 border border-emerald-700 rounded-xl shadow-md overflow-hidden">
+                    <div class="p-4 bg-emerald-900/50"><h2 class="text-lg font-bold flex items-center"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2 text-emerald-400"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>Pote da Riqueza <span class="text-sm text-slate-400 ml-2">(Futuro)</span></h2></div>
+                    <div class="p-4 space-y-3" id="wealthPots"></div>
+                    <div class="p-2 border-t border-emerald-800"><button id="addWealthPotButton" class="w-full text-center text-slate-400 hover:text-emerald-400 text-sm py-2 rounded-lg transition-colors">+ Adicionar meta de riqueza</button></div>
+                    <div class="p-3 bg-emerald-900/50"><button id="generateIdeasButton" class="w-full text-center text-emerald-400 hover:text-emerald-300 font-semibold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 bg-slate-700/50 hover:bg-slate-700 shadow-sm">✨ Gerar Ideias de Renda com IA</button></div>
+                </div>
+                 <div id="countdown-card" class="bg-gradient-to-br from-cyan-900/50 to-slate-800/50 border border-cyan-700 rounded-xl shadow-lg p-5 text-center transition-all duration-500"></div>
+            </div>
+             <!-- Botão para Fechar o Mês -->
+            <div class="mt-8">
+                <button id="closeMonthButton" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-transform transform hover:scale-105">
+                    Fechar e Arquivar Mês Atual
+                </button>
+            </div>
+        </div>
+
+        <!-- Page: DRE -->
+        <div id="drePage" class="hidden">
+            <div class="bg-slate-800 rounded-xl shadow-lg border border-slate-700 overflow-hidden">
+                <div class="p-4">
+                    <div id="dreHeader" class="flex justify-between items-center mb-4">
+                        <button id="prevMonthBtn" class="p-2 rounded-full bg-slate-700 hover:bg-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                        </button>
+                        <h2 id="dreMonthTitle" class="text-xl font-bold text-center text-white">Histórico Mensal</h2>
+                        <button id="nextMonthBtn" class="p-2 rounded-full bg-slate-700 hover:bg-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        </button>
+                    </div>
+
+                    <!-- DRE Tabs -->
+                     <div id="dreTabs" class="mb-4 flex justify-center bg-slate-900/50 rounded-lg p-1">
+                        <button class="dre-tab-btn flex-1 py-2 px-4 text-sm font-semibold rounded-md text-slate-300 transition-colors" data-view="table">Tabela</button>
+                        <button class="dre-tab-btn flex-1 py-2 px-4 text-sm font-semibold rounded-md text-slate-300 transition-colors" data-view="evolution">Evolução</button>
+                        <button class="dre-tab-btn flex-1 py-2 px-4 text-sm font-semibold rounded-md text-slate-300 transition-colors" data-view="radar">Radar</button>
+                    </div>
+
+                    <div id="dreViewContainer">
+                        <div id="dreTableView">
+                             <div id="dreContent" class="px-4"></div>
+                        </div>
+                        <div id="dreEvolutionView" class="hidden">
+                             <canvas id="evolutionChart"></canvas>
+                             <p id="evolutionChartMessage" class="text-center text-slate-500 p-4 text-sm"></p>
+                        </div>
+                        <div id="dreRadarView" class="hidden">
+                            <canvas id="radarChart"></canvas>
+                        </div>
+                    </div>
+
+                     <div id="noDreData" class="text-center p-8">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="mx-auto text-slate-500 mb-4"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                        <p class="text-slate-400">Nenhum registro encontrado.</p>
+                        <p class="text-sm text-slate-500 mt-2">Feche um mês na aba "Planejamento" para começar a gerar seu histórico.</p>
+                    </div>
+                </div>
+                <div id="dreAnalysisSection" class="p-3 bg-slate-900/50 border-t border-slate-700">
+                     <button id="analyzeDreButton" class="w-full text-center text-violet-400 hover:text-violet-300 font-semibold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 bg-slate-700/50 hover:bg-slate-700 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                         ✨ Analisar Evolução com IA
+                     </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 h-16 bg-slate-800/80 backdrop-blur-sm border-t border-slate-700 flex justify-center z-20">
+        <div class="flex justify-around items-center w-full max-w-md">
+            <button id="navPlanejamento" class="nav-btn flex-1 flex flex-col items-center justify-center text-slate-400 h-full transition-colors nav-active">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12.18c.9.54 1.8.99 2.7 1.35 1.13.44 2.3.8 3.5 1.06 1.16.25 2.35.39 3.55.39s2.4-.14 3.55-.39c1.2-.26 2.37-.62 3.5-1.06.9-.36 1.8-.81 2.7-1.35"/><path d="M2 5.18c.9.54 1.8.99 2.7 1.35 1.13.44 2.3.8 3.5 1.06 1.16.25 2.35.39 3.55.39s2.4-.14 3.55-.39c1.2-.26 2.37-.62 3.5-1.06.9-.36 1.8-.81 2.7-1.35"/><path d="M12 22v-7.82"/><path d="M2 12.18V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6.82"/></svg>
+                <span class="text-xs font-semibold mt-1">Planejamento</span>
+            </button>
+            <button id="navDre" class="nav-btn flex-1 flex flex-col items-center justify-center text-slate-400 h-full transition-colors">
+                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 1 1 3.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                <span class="text-xs font-semibold mt-1">Relatório (DRE)</span>
+            </button>
+        </div>
+    </nav>
+    
+    <!-- Modals -->
+    <div id="geminiModal" class="hidden fixed inset-0 bg-black bg-opacity-70 z-50 flex items-center justify-center p-4 transition-opacity duration-300">
+        <div class="bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-slate-700 transform transition-all duration-300 scale-95 opacity-0">
+            <div class="p-4 border-b border-slate-700 flex justify-between items-center flex-shrink-0"><h3 id="modalTitle" class="text-lg font-bold text-white"></h3><button id="closeModalButton" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button></div>
+            <div id="modalContent" class="p-6 overflow-y-auto">
+                <div id="modalUserInput" class="hidden"><label for="userSkills" class="block mb-2 font-semibold text-slate-300">Quais são suas principais habilidades ou paixões?</label><textarea id="userSkills" rows="4" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-slate-200 focus:ring-2 focus:ring-cyan-500 focus:outline-none" placeholder="Ex: Programação em Python, design gráfico, sou bom em vendas, adoro cozinhar..."></textarea><p class="text-xs text-slate-400 mt-1">Quanto mais detalhes, melhores as sugestões.</p><button id="submitSkillsButton" class="w-full mt-4 text-center text-emerald-300 hover:text-white font-semibold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 bg-emerald-600/50 hover:bg-emerald-600 shadow-sm">Buscar Ideias Personalizadas</button></div>
+                <div id="modalLoading" class="hidden text-center"><svg class="animate-spin h-8 w-8 text-cyan-400 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><p class="mt-4 text-slate-300">Analisando... Por favor, aguarde.</p></div>
+                <div id="modalResponse" class="prose prose-invert prose-p:text-slate-300 prose-headings:text-white prose-strong:text-cyan-400 prose-ul:list-disc prose-li:marker:text-cyan-400 max-w-none"></div>
+            </div>
+        </div>
+    </div>
+    <div id="confirmModal" class="hidden fixed inset-0 bg-black bg-opacity-70 z-50 flex items-center justify-center p-4 transition-opacity duration-300">
+        <div id="confirmModalContainer" class="bg-slate-800 rounded-xl shadow-2xl w-full max-w-sm border border-slate-700 transform transition-all duration-300 scale-95 opacity-0">
+            <div class="p-6 text-center">
+                <h3 id="confirmModalTitle" class="text-lg font-semibold text-white mb-2"></h3>
+                <p id="confirmModalMessage" class="text-sm text-slate-300 mb-6"></p>
+                <div class="flex justify-center gap-4">
+                    <button id="confirmCancelButton" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors">Cancelar</button>
+                    <button id="confirmOkButton" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2 px-4 rounded-lg transition-colors">Confirmar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="toast" class="toast fixed bottom-20 right-4 bg-green-500 text-white py-3 px-5 rounded-lg shadow-xl z-50">
+        <p id="toastMessage"></p>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const getEl = (id) => document.getElementById(id);
+            
+            const state = {
+                totalIncome: 0,
+                pots: { giants: [], spending: [], wealth: [] }
+            };
+            let history = [];
+            let currentDreIndex = -1;
+            let evolutionChartInstance = null;
+            let radarChartInstance = null;
+
+            const formatCurrency = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(parseFloat(value) || 0);
+            const parseCurrency = (value) => { if (typeof value !== 'string') return value; return parseFloat(value.replace(/[^0-9,-]+/g, "").replace(",", ".")) || 0; };
+            const formatInputCurrency = (input) => { let v = input.value.replace(/\D/g, ''); if(v === '') return ''; v = (parseInt(v, 10) / 100).toFixed(2); let p = v.split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, "."); return p.join(','); };
+            const renderPot = (pot, type, index) => { const container = getEl(`${type}Pots`); if (!container) return; const el = document.createElement('div'); el.className = 'pot-item flex flex-col space-y-2'; el.innerHTML = `<div class="flex justify-between items-center"><input type="text" data-type="${type}" data-index="${index}" value="${pot.name}" class="pot-name-input w-2/3 bg-transparent text-slate-300 font-semibold focus:bg-slate-700 rounded p-1 focus:outline-none" placeholder="Nome do Pote"><button class="remove-pot-btn text-slate-500 hover:text-red-400 font-bold text-xl" data-type="${type}" data-index="${index}">&times;</button></div><div class="relative"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">R$</span><input type="text" inputmode="decimal" data-type="${type}" data-index="${index}" value="${formatInputCurrency({value: pot.value.toFixed(2)})}" class="pot-value-input w-full bg-slate-700 text-white font-semibold rounded-lg p-2 pl-10 border border-slate-600 focus:ring-2 focus:ring-cyan-500 focus:outline-none" placeholder="0,00"></div>`; container.appendChild(el); };
+            const renderAllPots = () => { getEl('giantsPot').innerHTML = ''; getEl('spendingPots').innerHTML = ''; getEl('wealthPots').innerHTML = ''; state.pots.giants.forEach((p, i) => renderPot(p, 'giants', i)); state.pots.spending.forEach((p, i) => renderPot(p, 'spending', i)); state.pots.wealth.forEach((p, i) => renderPot(p, 'wealth', i)); };
+            const updateTotals = () => { state.totalIncome = parseCurrency(getEl('totalIncome').value); const totalAllocated = Object.values(state.pots).flat().reduce((sum, pot) => sum + pot.value, 0); const available = state.totalIncome - totalAllocated; const el = getEl('availableToAllocate'); el.textContent = formatCurrency(available); if (available < 0) { el.className = 'text-2xl font-bold text-red-400'; getEl('overallocatedWarning').classList.remove('hidden'); } else { el.className = `text-2xl font-bold ${available === 0 && state.totalIncome > 0 ? 'text-green-400' : 'text-slate-400'}`; getEl('overallocatedWarning').classList.add('hidden'); if (available === 0 && state.totalIncome > 0 && !document.hidden) { confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } }); } } };
+            const saveState = () => { localStorage.setItem('fluxoInteligenteState', JSON.stringify(state)); localStorage.setItem('fluxoInteligenteHistory', JSON.stringify(history)); };
+            const loadState = () => { let saved = localStorage.getItem('fluxoInteligenteState'); if (saved) { Object.assign(state, JSON.parse(saved)); } else { state.totalIncome = 23000; state.pots = { giants: [{ name: 'Colégio (Até Dez!)', value: 5600 }, { name: 'Luz', value: 375 }, { name: 'Água', value: 260 }, { name: 'Internet/Celular', value: 372.97 }], spending: [{ name: 'Mercado e Casa', value: 2500 }, { name: 'Dia a Dia (Padaria, etc)', value: 1500 }, { name: 'Lazer (Pizza, etc)', value: 800 }, { name: 'Ajudas (Família)', value: 2500 }], wealth: [{ name: 'Reserva de Emergência', value: 1000 }] }; } let savedHist = localStorage.getItem('fluxoInteligenteHistory'); if (savedHist) { history = JSON.parse(savedHist).sort((a, b) => a.month.localeCompare(b.month)); } getEl('totalIncome').value = formatInputCurrency({value: state.totalIncome.toFixed(2)}); renderAllPots(); updateTotals(); };
+            const addPot = (type) => { state.pots[type].push({ name: '', value: 0 }); renderAllPots(); updateTotals(); saveState(); };
+            const removePot = (type, index) => { state.pots[type].splice(index, 1); renderAllPots(); updateTotals(); saveState(); };
+            
+            getEl('totalIncome').addEventListener('input', (e) => { const c = e.target.selectionStart, o = e.target.value.length; e.target.value = formatInputCurrency(e.target); const n = e.target.value.length; e.target.setSelectionRange(c + (n - o), c + (n - o)); updateTotals(); saveState(); });
+            getEl('app').addEventListener('input', (e) => { if(e.target.matches('.pot-value-input')) { const { type, index } = e.target.dataset; const c = e.target.selectionStart, o = e.target.value.length; e.target.value = formatInputCurrency(e.target); const n = e.target.value.length; e.target.setSelectionRange(c + (n - o), c + (n - o)); state.pots[type][index].value = parseCurrency(e.target.value); updateTotals(); saveState(); } if(e.target.matches('.pot-name-input')) { state.pots[e.target.dataset.type][e.target.dataset.index].name = e.target.value; saveState(); } });
+            getEl('app').addEventListener('click', (e) => { if(e.target.closest('.remove-pot-btn')) { const b = e.target.closest('.remove-pot-btn'); removePot(b.dataset.type, parseInt(b.dataset.index)); } });
+            getEl('addGiantButton').addEventListener('click', () => addPot('giants')); getEl('addSpendingPotButton').addEventListener('click', () => addPot('spending')); getEl('addWealthPotButton').addEventListener('click', () => addPot('wealth'));
+            
+            let confirmCallback = null;
+            const showConfirm = (title, msg, onConfirm) => { getEl('confirmModalTitle').textContent = title; getEl('confirmModalMessage').textContent = msg; confirmCallback = onConfirm; getEl('confirmModal').classList.remove('hidden'); setTimeout(() => { getEl('confirmModal').classList.add('opacity-100'); getEl('confirmModalContainer').classList.add('scale-100', 'opacity-100'); }, 10); };
+            const hideConfirm = () => { getEl('confirmModalContainer').classList.remove('scale-100', 'opacity-100'); getEl('confirmModal').classList.remove('opacity-100'); setTimeout(() => getEl('confirmModal').classList.add('hidden'), 300); };
+            getEl('confirmOkButton').addEventListener('click', () => { if(confirmCallback) confirmCallback(); hideConfirm(); });
+            getEl('confirmCancelButton').addEventListener('click', hideConfirm);
+            
+            let toastTimeout;
+            const showToast = (msg) => { clearTimeout(toastTimeout); getEl('toastMessage').textContent = msg; getEl('toast').classList.add('show'); toastTimeout = setTimeout(() => getEl('toast').classList.remove('show'), 3000); };
+            
+            getEl('resetButton').addEventListener('click', () => { showConfirm('Resetar Plano', 'Tem certeza que deseja limpar e resetar todo o plano e histórico?', () => { localStorage.clear(); location.reload(); }); });
+
+            const setupCountdown = () => { const c = getEl('countdown-card'); if (!c) return; const n = new Date(); if (n.getFullYear() >= n.getFullYear() + 1) { c.style.display = 'none'; return; } const mL = 12 - n.getMonth(); const sM = ['Set', 'Out', 'Nov', 'Dez']; const cMI = n.getMonth() - 8; let pHTML = sM.map((m, i) => `<div class="w-12 h-12 md:w-14 md:h-14 flex items-center justify-center rounded-full font-bold text-sm ${i < cMI ? 'bg-cyan-500 text-white shadow-lg' : i === cMI ? 'bg-cyan-400 text-white animate-pulse-fast shadow-lg' : 'bg-slate-700 text-slate-400'}">${m}</div>`).join(''); c.innerHTML = `<h3 class="text-lg font-bold text-cyan-300 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>Sprint Final: A Virada de Janeiro!</h3><p class="text-slate-300 mt-2">Faltam <strong class="text-white text-xl">${mL}</strong> meses para liberar <strong class="text-cyan-300 text-xl">R$ 5.600,00</strong> todo mês!</p><div class="flex justify-center items-center gap-2 md:gap-4 mt-4">${pHTML}</div><div class="mt-4 text-sm text-left bg-slate-900/50 p-3 rounded-lg"><p class="font-semibold text-slate-300">Plano para esse valor:</p><ul class="list-none mt-2 space-y-1"><li class="flex items-center"><span class="text-emerald-400 mr-2">⚡</span> <strong class="text-white">50% (R$ 2.800)</strong> para o Pote da Riqueza.</li><li class="flex items-center"><span class="text-sky-400 mr-2">✈️</span> <strong class="text-white">30% (R$ 1.680)</strong> para Metas da Família.</li><li class="flex items-center"><span class="text-amber-400 mr-2">☕</span> <strong class="text-white">20% (R$ 1.120)</strong> para Respiro no Orçamento.</li></ul></div>`; };
+            
+            const switchPage = (page) => { if(page === 'dre') { getEl('planejamentoPage').classList.add('hidden'); getEl('drePage').classList.remove('hidden'); getEl('navPlanejamento').classList.remove('nav-active'); getEl('navDre').classList.add('nav-active'); currentDreIndex = history.length - 1; renderDRE(); } else { getEl('drePage').classList.add('hidden'); getEl('planejamentoPage').classList.remove('hidden'); getEl('navDre').classList.remove('nav-active'); getEl('navPlanejamento').classList.add('nav-active'); } };
+            getEl('navPlanejamento').addEventListener('click', () => switchPage('planejamento'));
+            getEl('navDre').addEventListener('click', () => switchPage('dre'));
+
+            const renderDRE = () => { if (history.length === 0) { getEl('dreViewContainer').classList.add('hidden'); getEl('noDreData').classList.remove('hidden'); getEl('dreHeader').classList.add('hidden'); getEl('dreAnalysisSection').classList.add('hidden'); getEl('dreTabs').classList.add('hidden'); } else { getEl('noDreData').classList.add('hidden'); getEl('dreViewContainer').classList.remove('hidden'); getEl('dreHeader').classList.remove('hidden'); getEl('dreAnalysisSection').classList.remove('hidden'); getEl('dreTabs').classList.remove('hidden'); getEl('prevMonthBtn').disabled = currentDreIndex === 0; getEl('nextMonthBtn').disabled = currentDreIndex === history.length - 1; getEl('analyzeDreButton').disabled = currentDreIndex === 0; if(getEl('analyzeDreButton').disabled) getEl('analyzeDreButton').title = "Análise disponível a partir do segundo mês de histórico."; else getEl('analyzeDreButton').title = ""; const record = history[currentDreIndex]; const d = new Date(record.month + '-02'); const mN = d.toLocaleString('pt-BR', { month: 'long', year: 'numeric' }); getEl('dreMonthTitle').textContent = mN.charAt(0).toUpperCase() + mN.slice(1); renderDreTable(record); renderEvolutionChart(); renderRadarChart(record); } };
+            const renderDreTable = (r) => { const tG = r.pots.giants.reduce((s, p) => s + p.value, 0); const tS = r.pots.spending.reduce((s, p) => s + p.value, 0); const tW = r.pots.wealth.reduce((s, p) => s + p.value, 0); const nS = r.totalIncome - (tG + tS + tW); const rC = nS >= 0 ? 'text-green-400' : 'text-red-400'; const cR = (l, v, iT, iF, cC='text-white') => `<div class="flex justify-between items-center py-2 ${iF ? 'pt-2' : ''} ${iT ? 'border-t border-slate-700/50' : ''}"><span class="${iT ? 'font-bold' : 'font-normal'} ${iT ? 'text-slate-300' : 'text-slate-400'}">${l}</span><span class="${iT ? 'font-bold' : 'font-normal'} ${cC}">${formatCurrency(v)}</span></div>`; getEl('dreContent').innerHTML = `<div class="space-y-1">${cR('(+) Renda Total',r.totalIncome,false,false,'text-cyan-400')}<hr class="border-slate-700 my-2"><h4 class="font-semibold text-slate-300 pt-2 pb-1">Despesas</h4>${r.pots.giants.map(p=>cR(p.name,-p.value)).join('')}${cR('(=) Total Despesas Fixas',-tG,true)}${r.pots.spending.map(p=>cR(p.name,-p.value)).join('')}${cR('(=) Total Despesas Variáveis',-tS,true)}${r.pots.wealth.map(p=>cR(p.name,-p.value)).join('')}${cR('(=) Total Metas de Riqueza',-tW,true)}<hr class="border-slate-600 my-2">${cR('SALDO FINAL LÍQUIDO (Poupança)',nS,true,true,rC+' text-lg')}</div>`; };
+            const renderEvolutionChart = () => { if (evolutionChartInstance) evolutionChartInstance.destroy(); if (history.length < 2) { getEl('evolutionChart').style.display = 'none'; getEl('evolutionChartMessage').textContent = 'É necessário ter pelo menos 2 meses de histórico para visualizar a evolução.'; return; } getEl('evolutionChart').style.display = 'block'; getEl('evolutionChartMessage').textContent = ''; const labels = history.map(h => new Date(h.month + '-02').toLocaleString('pt-BR', { month: 'short', year: '2-digit' })); const data = { labels, datasets: [ { label: 'Renda', data: history.map(h => h.totalIncome), backgroundColor: 'rgba(34, 211, 238, 0.5)', borderColor: 'rgb(34, 211, 238)', borderWidth: 1 }, { label: 'Despesas', data: history.map(h => Object.values(h.pots).flat().reduce((s, p) => s + p.value, 0)), backgroundColor: 'rgba(244, 114, 182, 0.5)', borderColor: 'rgb(244, 114, 182)', borderWidth: 1 }, { label: 'Saldo', data: history.map(h => h.totalIncome - Object.values(h.pots).flat().reduce((s, p) => s + p.value, 0)), backgroundColor: 'rgba(74, 222, 128, 0.5)', borderColor: 'rgb(74, 222, 128)', borderWidth: 1 } ] }; evolutionChartInstance = new Chart(getEl('evolutionChart'), { type: 'bar', data, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { y: { beginAtZero: true, ticks: { color: '#94a3b8' } }, x: { ticks: { color: '#94a3b8' } } } } }); };
+            const renderRadarChart = (r) => { if (radarChartInstance) radarChartInstance.destroy(); const tG = r.pots.giants.reduce((s, p) => s + p.value, 0); const tS = r.pots.spending.reduce((s, p) => s + p.value, 0); const tW = r.pots.wealth.reduce((s, p) => s + p.value, 0); const data = { labels: ['Fixas', 'Variáveis', 'Riqueza'], datasets: [{ label: 'Distribuição de Gastos', data: [tG, tS, tW], fill: true, backgroundColor: 'rgba(165, 180, 252, 0.2)', borderColor: 'rgb(165, 180, 252)', pointBackgroundColor: 'rgb(165, 180, 252)', pointBorderColor: '#fff', pointHoverBackgroundColor: '#fff', pointHoverBorderColor: 'rgb(165, 180, 252)' }] }; radarChartInstance = new Chart(getEl('radarChart'), { type: 'radar', data, options: { responsive: true, maintainAspectRatio: false, elements: { line: { borderWidth: 3 } }, scales: { r: { angleLines: { color: 'rgba(255, 255, 255, 0.2)' }, grid: { color: 'rgba(255, 255, 255, 0.2)' }, pointLabels: { color: '#cbd5e1', font: { size: 14 } }, ticks: { color: '#1e293b', backdropColor: '#94a3b8' } } }, plugins: { legend: { display: false } } } }); };
+
+            document.querySelectorAll('.dre-tab-btn').forEach(btn => btn.addEventListener('click', (e) => { document.querySelectorAll('.dre-tab-btn').forEach(b => b.classList.remove('tab-active')); e.target.classList.add('tab-active'); const view = e.target.dataset.view; getEl('dreTableView').classList.toggle('hidden', view !== 'table'); getEl('dreEvolutionView').classList.toggle('hidden', view !== 'evolution'); getEl('dreRadarView').classList.toggle('hidden', view !== 'radar'); }));
+            
+            getEl('prevMonthBtn').addEventListener('click', () => { if (currentDreIndex > 0) { currentDreIndex--; renderDRE(); } });
+            getEl('nextMonthBtn').addEventListener('click', () => { if (currentDreIndex < history.length - 1) { currentDreIndex++; renderDRE(); } });
+
+            getEl('closeMonthButton').addEventListener('click', () => { const n = new Date(), mK = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`, mN = n.toLocaleString('pt-BR', {month: 'long'}); let msg = `Isso salvará um registro do seu planejamento atual no histórico. Deseja continuar?`, t = `Fechar o mês de ${mN}`; const eI = history.findIndex(h => h.month === mK); if(eI > -1) { msg = `Deseja sobrescrever o registro de ${mN} com os dados atuais?`; t = 'Sobrescrever Mês'; } showConfirm(t, msg, () => { const s = JSON.parse(JSON.stringify(state)), r = { month: mK, ...s }; if(eI > -1) history[eI] = r; else history.push(r); history.sort((a,b)=>a.month.localeCompare(b.month)); saveState(); showToast('Mês fechado com sucesso!'); switchPage('dre'); }); });
+            
+            const geminiModal = getEl('geminiModal'); const modalContainer = geminiModal.querySelector('div'); const closeModalButton = getEl('closeModalButton'); const modalTitle = getEl('modalTitle'); const modalUserInput = getEl('modalUserInput'); const userSkills = getEl('userSkills'); const submitSkillsButton = getEl('submitSkillsButton'); const modalLoading = getEl('modalLoading'); const modalResponse = getEl('modalResponse');
+            const showModal = (t) => { modalTitle.textContent=t; modalLoading.classList.add('hidden'); modalResponse.innerHTML=''; modalUserInput.classList.add('hidden'); geminiModal.classList.remove('hidden'); setTimeout(()=>{geminiModal.classList.add('opacity-100'); modalContainer.classList.add('scale-100','opacity-100');},10); };
+            const hideModal = () => { modalContainer.classList.remove('scale-100','opacity-100'); geminiModal.classList.remove('opacity-100'); setTimeout(()=>geminiModal.classList.add('hidden'),300); };
+            closeModalButton.addEventListener('click', hideModal); geminiModal.addEventListener('click', (e) => { if(e.target === geminiModal) hideModal(); });
+            const formatApiResponse = (t) => { const l = t.split('\n'); let h = '', iL = null; const pI = (ln) => ln.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\*(.*?)\*/g,'<em>$1</em>'); l.forEach(ln => { if (ln.startsWith('### ')) { if (iL) h+=`</${iL}>`; iL=null; h+=`<h3>${pI(ln.substring(4))}</h3>`; return; } if (ln.startsWith('## ')) { if (iL) h+=`</${iL}>`; iL=null; h+=`<h2>${pI(ln.substring(3))}</h2>`; return; } if (ln.startsWith('# ')) { if (iL) h+=`</${iL}>`; iL=null; h+=`<h1>${pI(ln.substring(2))}</h1>`; return; } if (ln.startsWith('- ') || ln.startsWith('* ')) { if (iL !== 'ul') { if (iL) h+=`</${iL}>`; h+='<ul>'; iL='ul'; } h+=`<li>${pI(ln.substring(2))}</li>`; return; } if (ln.match(/^\d+\. /)) { if (iL !== 'ol') { if (iL) h+=`</${iL}>`; h+='<ol>'; iL='ol'; } h+=`<li>${pI(ln.replace(/^\d+\. /,''))}</li>`; return; } if (iL && ln.trim()==='') { h+=`</${iL}>`; iL=null; return; } if (ln.trim()!=='') { if (iL) h+=`</${iL}>`; iL=null; h+=`<p>${pI(ln)}</p>`; } }); if (iL) h+=`</${iL}>`; return h; };
+            const callGeminiAPI = async (p, mR=3) => { const aK=""; const aU=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${aK}`; const pL={contents:[{parts:[{text:p}]}]}; for(let i=0;i<mR;i++){ try { const r=await fetch(aU,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pL)}); if(!r.ok) throw new Error(`HTTP error! status: ${r.status}`); const res=await r.json(); const c=res.candidates?.[0]; if(c&&c.content?.parts?.[0]?.text) return c.content.parts[0].text; else throw new Error("Resposta da API inválida."); } catch(e){ console.error(`Attempt ${i+1} failed:`,e); if(i===mR-1) return "Desculpe, não foi possível obter uma resposta da IA no momento. Tente novamente mais tarde."; await new Promise(res=>setTimeout(res,1000*Math.pow(2,i))); } } };
+            getEl('optimizeSpendingButton').addEventListener('click', async () => { showModal('✨ Otimizador de Gastos'); modalLoading.classList.remove('hidden'); const sPT = state.pots.spending.map(p => `- ${p.name}: ${formatCurrency(p.value)}`).join('\n'); const p = `Você é um consultor financeiro criativo e prático. Baseado nos seguintes 'potes' de gastos mensais de uma família brasileira com 2 filhos adolescentes e renda total de ${formatCurrency(state.totalIncome)}, forneça dicas acionáveis e realistas para otimizar cada categoria. O foco é em substituições inteligentes e estratégias de economia, não em cortes drásticos que pioram a qualidade de vida. Seja conciso, motivador e use bullet points.\n\nGastos Variáveis:\n${sPT}\n\nResponda em português do Brasil.`; const r = await callGeminiAPI(p); modalLoading.classList.add('hidden'); modalResponse.innerHTML = formatApiResponse(r); });
+            getEl('generateIdeasButton').addEventListener('click', () => { showModal('✨ Gerador de Ideias de Renda'); userSkills.value = ''; modalUserInput.classList.remove('hidden'); userSkills.focus(); });
+            submitSkillsButton.addEventListener('click', async () => { const s = userSkills.value; if (s.trim() === '') { showToast("Por favor, descreva suas habilidades."); return; } modalUserInput.classList.add('hidden'); modalLoading.classList.remove('hidden'); const p = `Você é um mentor de negócios experiente, especializado em ajudar 'hustlers' (pessoas proativas e com alta capacidade de execução) a aumentar sua renda no Brasil. O usuário é um profissional de tecnologia de 40 anos, casado, com 2 filhos adolescentes. Ele já fatura ${formatCurrency(state.totalIncome)} por mês e tem a meta de alcançar R$ 30.000/mês. Ele se descreve como alguém com ansiedade e mente de 'alta habilidade'.\n\nAs habilidades e paixões que ele descreveu são: "${s}".\n\nBaseado neste perfil e, PRINCIPALmente, nessas habilidades, gere 3 ideias de renda extra, realistas e detalhadas. Para cada ideia, inclua:\n**1. O Conceito:** Descrição clara da ideia, conectando com as habilidades dele.\n**2. Primeiro Passo Acionável:** A primeira coisa que ele pode fazer hoje ou esta semana para começar.\n**3. Potencial de Ganhos Mensais:** Uma estimativa realista do que ele pode adicionar à sua renda.\n\nSeja direto, prático e inspirador. Responda em português do Brasil.`; const r = await callGeminiAPI(p); modalLoading.classList.add('hidden'); modalResponse.innerHTML = formatApiResponse(r); });
+            getEl('analyzeDreButton').addEventListener('click', async () => { if(currentDreIndex<1)return; showModal('✨ Analista Financeiro IA'); modalLoading.classList.remove('hidden'); const cR = history[currentDreIndex], pR = history[currentDreIndex-1]; const fRFP = (r) => { const tG=r.pots.giants.reduce((s,p)=>s+p.value,0), tS=r.pots.spending.reduce((s,p)=>s+p.value,0), tW=r.pots.wealth.reduce((s,p)=>s+p.value,0), nS=r.totalIncome-(tG+tS+tW); return `Renda: ${formatCurrency(r.totalIncome)}\nDespesas Fixas: ${formatCurrency(tG)}\nDespesas Variáveis: ${formatCurrency(tS)}\nInvestimentos/Metas: ${formatCurrency(tW)}\nSaldo Líquido (Poupança): ${formatCurrency(nS)}`; }; const p = `Você é um analista financeiro pessoal, com um tom encorajador e direto. Analise a evolução financeira de um profissional brasileiro de 40 anos, comparando os dois últimos meses.\n\nMês Anterior (${new Date(pR.month+'-02').toLocaleString('pt-BR',{month:'long'})}):\n${fRFP(pR)}\n\nMês Atual (${new Date(cR.month+'-02').toLocaleString('pt-BR',{month:'long'})}):\n${fRFP(cR)}\n\nCom base nesses dados, forneça uma análise concisa e valiosa, com os seguintes tópicos em destaque (use markdown):\n- **Visão Geral:** Um resumo da principal mudança entre os meses.\n- **Pontos Positivos:** O que melhorou? Elogie as vitórias, mesmo que pequenas.\n- **Pontos de Atenção:** Onde o dinheiro 'escapou' mais este mês? Aponte as áreas que precisam de mais cuidado.\n- **Recomendação Estratégica:** Dê UMA sugestão prática para o próximo mês, baseada na análise.\n\nSeja humano, motivador e responda em português do Brasil.`; const r = await callGeminiAPI(p); modalLoading.classList.add('hidden'); modalResponse.innerHTML = formatApiResponse(r); });
+
+            // Initial Load
+            loadState();
+            setupCountdown();
+            // Set initial DRE view
+            document.querySelector('.dre-tab-btn[data-view="table"]').classList.add('tab-active');
+
+        });
+    </script>
+</body>
+</html>
+
